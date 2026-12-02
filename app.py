@@ -54,8 +54,6 @@ st.markdown("""
     --highlight: #F5E9E3;
 }
 
-/* GRUNDHINTERGRUND */
-
 html, body, [data-testid="stAppViewContainer"] {
     background: #FFFBF1 !important;
     color: #9B2421 !important;
@@ -299,19 +297,6 @@ div[data-baseweb="select"] > div {
 # 3. MODELL UND LABELS LADEN
 # ==================================================
 
-# Kompatibilitätslösung:
-# Entfernt den nicht unterstützten Parameter "groups"
-# aus der gespeicherten DepthwiseConv2D-Konfiguration.
-
-class CompatibleDepthwiseConv2D(tf.keras.layers.DepthwiseConv2D):
-
-    def __init__(self, *args, **kwargs):
-
-        kwargs.pop("groups", None)
-
-        super().__init__(*args, **kwargs)
-
-
 @st.cache_resource
 def load_model():
 
@@ -323,12 +308,11 @@ def load_model():
 
     try:
 
+        print("TensorFlow-Version:", tf.__version__)
+
         loaded_model = tf.keras.models.load_model(
-            MODEL_PATH,
-            compile=False,
-            custom_objects={
-                "DepthwiseConv2D": CompatibleDepthwiseConv2D
-            }
+            str(MODEL_PATH),
+            compile=False
         )
 
         loaded_labels = []
@@ -349,11 +333,28 @@ def load_model():
                 else:
                     loaded_labels.append(line)
 
+        output_shape = loaded_model.output_shape
+        output_count = output_shape[-1]
+
+        if len(loaded_labels) != output_count:
+
+            return (
+                None,
+                None,
+                f"Das Modell gibt {output_count} Klassen aus, "
+                f"aber labels.txt enthält {len(loaded_labels)} Labels."
+            )
+
         return loaded_model, loaded_labels, None
 
     except Exception as error:
 
-        return None, None, str(error)
+        return (
+            None,
+            None,
+            f"Modell konnte nicht geladen werden: "
+            f"{type(error).__name__}: {error}"
+        )
 
 
 model, labels, model_error = load_model()
@@ -456,7 +457,6 @@ def predict_image(image):
 
     image_array = np.asarray(image).astype(np.float32)
 
-    # Normalisierung auf den Bereich -1 bis +1
     image_array = (image_array / 127.5) - 1.0
 
     image_array = np.expand_dims(image_array, axis=0)
@@ -607,8 +607,6 @@ def show_info_row(label, value):
 def home_page():
 
     show_header()
-
-    # Mülltonnen-Grafik mittig anzeigen
 
     if MUELLTONNE_PATH.exists():
 
@@ -1004,4 +1002,5 @@ elif st.session_state.page == "search":
 elif st.session_state.page == "detail":
 
     detail_page()
+
 
