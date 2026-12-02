@@ -1,5 +1,5 @@
 streamlit
-tensorflow==2.16.1
-tf-keras==2.16.0
+tensorflow
+tf-keras
 pillow
 h5py
